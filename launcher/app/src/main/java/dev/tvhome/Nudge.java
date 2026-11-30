@@ -119,6 +119,8 @@ final class Nudge {
             col.addView(question, fill());
             final LinearLayout row = new LinearLayout(c);
             row.setGravity(Gravity.CENTER);
+            row.setClipChildren(false);   // the focused answer grows a little; don't cut its edges
+            row.setPadding(0, n(12), 0, n(12));
             col.addView(row, fill());
             final TextView feedback = text(" ", 29, TEXT2, 400);
             feedback.setPadding(0, n(36), 0, 0);
@@ -271,6 +273,7 @@ final class Nudge {
         LinearLayout fullScreenColumn(String title, String body) {
             LinearLayout col = column();
             col.setGravity(Gravity.CENTER_HORIZONTAL);
+            col.setClipChildren(false);
             col.addView(text(title, 57, TEXT, 700), fill());
             TextView b = text(body, 31, TEXT2, 400);
             b.setPadding(0, n(14), 0, 0);
