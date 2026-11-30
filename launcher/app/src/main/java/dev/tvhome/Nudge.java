@@ -90,13 +90,17 @@ final class Nudge {
             LinearLayout box = column();
             box.setPadding(n(40), n(30), n(40), n(32));
             box.setBackground(rounded(0xF01B1F23, 24));
-            box.addView(text(title, 38, TEXT, 600));
+            TextView t = text(title, 38, TEXT, 600);
+            t.setGravity(Gravity.START);
+            box.addView(t, fill());
             TextView b = text(body, 29, TEXT2, 400);
+            b.setGravity(Gravity.START);
             b.setPadding(0, n(6), 0, 0);
-            box.addView(b);
+            box.addView(b, fill());
 
+            // Fixed size, so the text wraps inside it instead of the window measuring it short.
             WindowManager.LayoutParams lp = params(false);
-            lp.width = WindowManager.LayoutParams.WRAP_CONTENT;
+            lp.width = n(720);
             lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
             lp.gravity = Gravity.BOTTOM | Gravity.END;
             lp.x = n(80);   // tvOS safe area: 80 from the sides, 60 from the bottom
@@ -112,13 +116,13 @@ final class Nudge {
             final LinearLayout col = fullScreenColumn(title, body + " Answer a few questions to keep watching.");
             final TextView question = text("", 64, TEXT, 700);
             question.setPadding(0, n(56), 0, n(40));
-            col.addView(question);
+            col.addView(question, fill());
             final LinearLayout row = new LinearLayout(c);
             row.setGravity(Gravity.CENTER);
-            col.addView(row);
+            col.addView(row, fill());
             final TextView feedback = text(" ", 29, TEXT2, 400);
             feedback.setPadding(0, n(36), 0, 0);
-            col.addView(feedback);
+            col.addView(feedback, fill());
 
             final Random r = new Random();
             final List<String[]> checks = pick(bedtime ? BEDTIME_CHECKS : BREAK_CHECKS, 2, r);
@@ -225,11 +229,13 @@ final class Nudge {
             final LinearLayout col = fullScreenColumn(title, "The TV will turn off. Press select to keep watching.");
             final TextView count = text("60", 120, TEXT, 700);
             count.setPadding(0, n(48), 0, n(48));
-            col.addView(count);
+            col.addView(count, fill());
             TextView keep = text("Keep watching", 31, BG, 600);
             keep.setGravity(Gravity.CENTER);
             keep.setBackground(rounded(TEXT, 18));
-            col.addView(keep, new LinearLayout.LayoutParams(n(460), n(84)));
+            LinearLayout.LayoutParams kp = new LinearLayout.LayoutParams(n(460), n(84));
+            kp.gravity = Gravity.CENTER_HORIZONTAL;
+            col.addView(keep, kp);
 
             final int[] left = {60};
             final Runnable tick = new Runnable() {
@@ -265,22 +271,26 @@ final class Nudge {
         LinearLayout fullScreenColumn(String title, String body) {
             LinearLayout col = column();
             col.setGravity(Gravity.CENTER_HORIZONTAL);
-            col.addView(text(title, 57, TEXT, 700));
+            col.addView(text(title, 57, TEXT, 700), fill());
             TextView b = text(body, 31, TEXT2, 400);
             b.setPadding(0, n(14), 0, 0);
-            col.addView(b);
+            col.addView(b, fill());
             return col;
         }
 
         View wrap(LinearLayout col) {
             FrameLayout root = new FrameLayout(c);
             root.setBackgroundColor(0xF20E1012);
-            root.addView(col, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
-                    FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+            // A fixed-width column inside the 80px safe area: long lines wrap, nothing gets cut off.
+            root.addView(col, new FrameLayout.LayoutParams(n(1500), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
             root.setFocusable(true);
             root.setFocusableInTouchMode(true);
             root.setDefaultFocusHighlightEnabled(false);
             return root;
+        }
+
+        LinearLayout.LayoutParams fill() {
+            return new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         }
 
         LinearLayout column() {
@@ -296,6 +306,8 @@ final class Nudge {
             t.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * px);
             t.setTypeface(font(c, weight));
             t.setGravity(Gravity.CENTER_HORIZONTAL);
+            t.setSingleLine(false);
+            t.setMaxLines(4);
             return t;
         }
 
