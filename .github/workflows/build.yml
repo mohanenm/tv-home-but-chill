@@ -27,7 +27,7 @@ jobs:
       - name: build
         working-directory: launcher
         run: ./build.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: tv-home-but-chill-apk
           path: launcher/tv-home-but-chill.apk
