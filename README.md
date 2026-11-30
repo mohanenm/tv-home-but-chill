@@ -13,6 +13,19 @@ A quiet home screen and a debloat script for Google TV, built on a TCL NXTFRAME 
 
 The layout follows Apple's tvOS guidelines for margins, grid, type sizes, and focus.
 
+## Reminders
+
+Set a bedtime, a break reminder, or both. When it's time, you get a card in the corner, a few questions before you keep watching, or a 60-second countdown before the TV turns off.
+
+<p>
+  <img src="docs/reminder-sum.png" width="49%" alt="A quick sum to answer before you keep watching">
+  <img src="docs/reminder-question.png" width="49%" alt="A yes or no check-in question: Is the kitchen clean?">
+</p>
+
+Two quick sums, then two honest questions. If the answers say you're fine, playback picks up where it was. If not, it suggests calling it, and you can still keep watching.
+
+<img src="docs/reminder-card.png" width="49%" alt="The small reminder card in the corner">
+
 ## You'll need
 
 - A Google TV or Android TV
