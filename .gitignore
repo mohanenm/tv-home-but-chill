@@ -1,0 +1,16 @@
+# build output
+launcher/build/
+*.apk
+
+# signing keys stay on your machine
+*.keystore
+*.jks
+
+# per-TV files the debloat script writes
+tv-dump/
+disabled-by-script.txt
+
+# local notes
+notes/
+.DS_Store
+launcher/app/src/main/assets/local.js

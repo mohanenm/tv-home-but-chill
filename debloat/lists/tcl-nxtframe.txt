@@ -1,0 +1,50 @@
+# Disable list for the TCL NXTFRAME (A300W). Lines starting with # are skipped.
+# Delete a line to keep that app. Uncomment (remove the leading #) to disable it.
+# Undo everything with: ./tv-debloat.sh restore
+# Don't add the Google TV launcher or setupwraith: Google TV loops its setup screen without them.
+
+# --- TCL ads, free ad channels, telemetry ---
+com.tcl.tv.tclchannel        # TCL Channel (free channels with ads)
+com.tcl.channelplus          # Channel Plus (free channels with ads)
+com.tcl.messagebox           # TCL push messages and promos
+com.tcl.logkit               # TCL logging/diagnostics
+com.tcl.esticker             # store demo sticker
+com.tcl.onlinesupport        # online support app
+com.tcl.ocean.instructions   # on-screen manual
+com.tcl.hotelmenu            # hotel-mode menu
+com.tcl.smartalexa           # Alexa integration (also a microphone path)
+
+# --- Preinstalled ad-supported streaming apps ---
+com.roku.web.trc             # The Roku Channel
+com.xumo.xumo.tv             # Xumo
+tv.pluto.android             # Pluto TV
+com.tubitv                   # Tubi
+com.sling                    # Sling
+eu.bandainamcoent.pacman256  # Pac-Man 256 demo
+
+# --- Google extras ---
+android.autoinstalls.config.google.gtvpai  # stops Google re-pushing preinstalled apps
+com.google.android.youtube.tvunplugged     # YouTube TV (live TV subscription)
+com.google.android.play.games              # Play Games
+com.google.android.feedback                # Google feedback reporter
+com.android.printspooler                   # printing service
+
+# --- Optional: remove the leading # to disable ---
+#com.google.android.katniss          # Google Assistant / voice search: the biggest mic path; voice search stops working
+#com.google.android.apps.tv.dreamx   # Ambient Mode screensaver; art mode can replace it
+#com.tcl.usercenter                  # TCL account; art mode's online library may need it
+#com.google.android.youtube.tvmusic  # YouTube Music
+#com.google.android.videos           # Google TV "Shop" / purchased movies
+#com.tcl.gamebar                     # game overlay
+#com.tcl.ui_mediaCenter              # USB media player
+#com.google.android.apps.mediashell  # Chromecast built-in (casting stops working)
+#com.tcl.airplay2                    # AirPlay (AirPlay stops working)
+
+# Paid streaming apps: disable any you don't subscribe to
+#com.peacocktv.peacockandroid
+#com.hulu.livingroomplus
+#com.wbd.stream                      # Max
+#com.amazon.amazonvideo.livingroom   # Prime Video
+#com.disney.disneyplus
+#com.netflix.ninja
+#com.spotify.tv.android

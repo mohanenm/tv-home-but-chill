@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Home</title>
+<style>
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("fonts/ahn.ttf") format("truetype");
+  font-weight: 200 800;
+  font-display: block;
+}
+
+/* Contrast against --bg: text 17:1, text-2 9:1, text-3 5.9:1. Hero text stays above 5:1 over a white banner. */
+:root {
+  --bg: #0E1012;
+  --surface: #1B1F23;
+  --surface-2: #24292E;
+  --text: #F2F3F0;
+  --text-2: #AEB3B6;
+  --text-3: #8A9094;
+  --accent: #7CC2AE;      /* Art tile only */
+  --art-field: #13221F;
+
+  /* tvOS HIG: 60pt top/bottom, 80pt sides. 5-column grid: 320pt items, 40pt gaps. */
+  --safe-y: 60px;
+  --safe-x: 80px;
+  --tile-w: 320px;
+  --tile-h: 180px;
+  --gap: 40px;
+  --row-gap: 100px;
+
+  /* Type scale, from tvOS text styles (pt = px at 1920x1080) */
+  --t-display: 120px;  /* headline: one word or two */
+  --t-sub: 38px;       /* Subtitle 1 */
+  --t-headline: 38px;  /* Headline */
+  --t-callout: 31px;   /* Callout */
+  --t-caption: 25px;   /* Caption 1 */
+
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --focus-scale: 1.1;
+  --shadow-rest: 0 6px 12px rgba(0, 0, 0, .35);
+  --shadow-focus: 0 22px 28px rgba(0, 0, 0, .55);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 100%; height: 100%;
+  background: #000;
+  overflow: hidden;
+  font-family: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  cursor: none;
+}
+
+#screen {
+  position: absolute; left: 0; top: 0;
+  width: 1920px; height: 1080px;
+  background: var(--bg);
+  overflow: hidden;
+  transform-origin: 0 0;
+}
+
+/* ---------- background: the focused app's banner, blurred ---------- */
+.far {
+  position: absolute; inset: -40px;
+  background-size: cover; background-position: center;
+  opacity: 0;
+  transition: opacity 600ms var(--ease);
+}
+.far.on { opacity: .42; }
+.far.art { background: radial-gradient(120% 90% at 70% 0%, #1F3a33 0%, var(--art-field) 45%, var(--bg) 100%); }
+
+/* darken the left (text) side and the bottom */
+.scrim {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(14,16,18,.78) 0%, rgba(14,16,18,.55) 45%, rgba(14,16,18,.2) 100%),
+    linear-gradient(180deg, rgba(14,16,18,0) 0%, rgba(14,16,18,.35) 50%, rgba(14,16,18,.92) 78%, var(--bg) 100%);
+}
+
+/* ---------- rows ---------- */
+.stack {
+  position: absolute; left: 0; top: 0; width: 100%;
+  transition: transform 450ms var(--ease);
+  will-change: transform;
+}
+
+.row { position: absolute; left: var(--safe-x); width: calc(1920px - 2 * var(--safe-x)); }
+.row-title {
+  position: absolute; left: 0; top: -66px;
+  font-size: var(--t-headline); font-weight: 600; line-height: 46px;
+  color: var(--text-2);
+  transition: opacity 300ms var(--ease);
+}
+.row-title small { font-size: var(--t-caption); font-weight: 400; color: var(--text-2); margin-left: 20px; }
+
+.track {
+  display: flex; gap: var(--gap);
+  transition: transform 450ms var(--ease);
+  will-change: transform;
+  perspective: 1200px;
+}
+.grid { display: grid; grid-template-columns: repeat(5, var(--tile-w)); column-gap: var(--gap); row-gap: var(--row-gap); }
+
+.tile {
+  position: relative; flex: none;
+  width: var(--tile-w); height: var(--tile-h);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-rest);
+  transition: transform 260ms var(--ease), opacity 400ms var(--ease);
+}
+
+.tile .face {
+  position: absolute; inset: 0; border-radius: inherit; overflow: hidden;
+  background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
+}
+.tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tile .name {
+  position: absolute; left: 24px; right: 24px; bottom: 20px;
+  font-size: var(--t-callout); font-weight: 600; line-height: 38px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tile.has-banner .name { display: none; }
+
+/* highlight along the top edge of the focused tile */
+.tile .shine {
+  position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,.06) 28%, rgba(255,255,255,0) 52%);
+  opacity: 0;
+  transition: opacity 260ms var(--ease);
+}
+
+/* label under a focused grid tile (favorites use the big headline instead) */
+.tile .under {
+  position: absolute; left: 0; right: 0; top: calc(100% + 18px);
+  font-size: var(--t-caption); line-height: 32px; color: var(--text);
+  text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  opacity: 0; transition: opacity 200ms var(--ease);
+}
+
+.tile.focus {
+  transform: translateY(-6px) scale(var(--focus-scale));
+  box-shadow: var(--shadow-focus);   /* swaps instantly; only transform and opacity animate */
+  z-index: 2;
+}
+.tile.focus .shine { opacity: 1; }
+.tile.focus .under { opacity: 1; }
+.tile:not(.has-banner) .under { display: none; }
+.tile.pinned::before {
+  content: ""; position: absolute; right: 14px; top: 14px; z-index: 1;
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--text); box-shadow: 0 0 0 3px rgba(14,16,18,.7), 0 2px 4px rgba(0,0,0,.5);
+}
+
+/* small tilt toward the direction you moved, then flat */
+@keyframes sway-r { from { transform: translateY(-6px) scale(var(--focus-scale)) rotateY(-4deg); } }
+@keyframes sway-l { from { transform: translateY(-6px) scale(var(--focus-scale)) rotateY(4deg); } }
+@keyframes sway-u { from { transform: translateY(-6px) scale(var(--focus-scale)) rotateX(-4deg); } }
+@keyframes sway-d { from { transform: translateY(-6px) scale(var(--focus-scale)) rotateX(4deg); } }
+.tile.focus.sway-r { animation: sway-r 420ms var(--ease); }
+.tile.focus.sway-l { animation: sway-l 420ms var(--ease); }
+.tile.focus.sway-u { animation: sway-u 420ms var(--ease); }
+.tile.focus.sway-d { animation: sway-d 420ms var(--ease); }
+
+/* pressed */
+.tile.press { transform: translateY(-2px) scale(1.04); transition-duration: 120ms; }
+
+/* ---------- Art tile ---------- */
+.tile.art .face { background: var(--art-field); }
+.tile.art .mat {
+  position: absolute; inset: 14px; border-radius: 6px;
+  border: 2px solid var(--accent);
+}
+.tile.art .art-label {
+  position: absolute; left: 30px; bottom: 26px;
+  font-size: var(--t-headline); font-weight: 700; line-height: 40px;
+}
+.tile.art .art-label span { display: block; font-size: var(--t-caption); font-weight: 400; line-height: 30px; color: var(--accent); }
+
+/* ---------- header and headline ---------- */
+.top {
+  position: absolute; left: var(--safe-x); right: var(--safe-x); top: var(--safe-y);
+  display: flex; justify-content: flex-end; align-items: center; gap: 36px;
+  z-index: 5;
+}
+.clock { text-align: right; }
+.clock .time { font-size: var(--t-headline); font-weight: 600; line-height: 46px; font-variant-numeric: tabular-nums; }
+.clock .date { font-size: var(--t-caption); line-height: 32px; color: var(--text); }
+
+.btn {
+  height: 72px; padding: 0 32px; border-radius: 36px;
+  display: flex; align-items: center; gap: 14px;
+  font-size: var(--t-callout); font-weight: 600; line-height: 1; color: var(--text);
+  background: rgba(255,255,255,.12);
+  box-shadow: var(--shadow-rest);
+  transition: transform 260ms var(--ease);
+}
+.btn svg { width: 32px; height: 32px; }
+.btn.focus { background: var(--text); color: var(--bg); transform: scale(1.08); box-shadow: var(--shadow-focus); }
+
+.hero {
+  position: absolute; left: var(--safe-x); top: 300px; width: 1200px;
+  z-index: 4;
+  transition: opacity 350ms var(--ease), transform 450ms var(--ease);
+}
+.hero h1 {
+  font-size: var(--t-display); font-weight: 700; line-height: 128px; letter-spacing: -.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: 0 4px 16px rgba(0,0,0,.45);
+}
+.hero p {
+  margin-top: 14px;
+  font-size: var(--t-sub); font-weight: 400; line-height: 46px; color: var(--text-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+body.deep .hero { opacity: 0; transform: translateY(-40px); }
+
+/* rows that scroll up fade out under the header */
+.top-shade {
+  position: absolute; left: 0; right: 0; top: 0; height: 300px; z-index: 3; pointer-events: none;
+  background: linear-gradient(180deg, var(--bg) 0%, var(--bg) 52%, rgba(14,16,18,0) 100%);
+  opacity: 0; transition: opacity 350ms var(--ease);
+}
+body.deep .top-shade { opacity: 1; }
+body.deep .scrim { opacity: 1; }
+
+
+/* ---------- inputs ---------- */
+.tile.input.bare .name { bottom: 24px; }
+.tile.input .name { bottom: 58px; font-size: var(--t-headline); font-weight: 700; line-height: 44px; }
+.tile.input .state {
+  position: absolute; left: 24px; right: 24px; bottom: 20px;
+  font-size: var(--t-caption); line-height: 30px; color: var(--text-2);
+}
+.tile.input.off .state { color: var(--text-3); }
+
+/* ---------- hidden apps ---------- */
+.tile.hidden-app .face { opacity: .55; }
+
+/* ---------- hold-select menu ---------- */
+.sheet {
+  position: absolute; inset: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(8, 9, 10, .9);
+  opacity: 0; pointer-events: none;
+  transition: opacity 220ms var(--ease);
+}
+.sheet.open { opacity: 1; }
+.sheet-panel {
+  width: 720px; display: flex; flex-direction: column;
+  transform: translateY(16px); transition: transform 300ms var(--ease);
+}
+.sheet.open .sheet-panel { transform: none; }
+.sheet h2 {
+  font-size: var(--t-headline); font-weight: 700; line-height: 46px; text-align: center;
+  margin-bottom: 32px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#sheetOpts { display: flex; flex-direction: column; gap: 20px; }
+.sheet .opt {
+  height: 84px; border-radius: 18px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: var(--t-callout); font-weight: 600;
+  background: var(--surface-2); color: var(--text);
+  transition: transform 200ms var(--ease);
+}
+.sheet .opt.focus { background: var(--text); color: var(--bg); transform: scale(1.04); box-shadow: var(--shadow-focus); }
+
+
+/* ---------- reminders panel ---------- */
+.sheet .opt.step { justify-content: space-between; padding: 0 36px; }
+.sheet .opt.step .val { display: flex; align-items: center; gap: 18px; color: var(--text-2); }
+.sheet .opt.step.focus .val { color: var(--bg); }
+.sheet .opt.step .val i { font-style: normal; opacity: .6; }
+.sheet .note { margin-top: 28px; font-size: var(--t-caption); line-height: 32px; color: var(--text-2); text-align: center; }
+
+/* ---------- idle: dim everything but the focused tile ---------- */
+body.idle .tile:not(.focus) { opacity: .7; }
+body.idle .tile.focus { transform: translateY(-8px) scale(1.14); }
+body.idle .row-title { opacity: .7; }
+
+/* ---------- first load ---------- */
+.enter { opacity: 0; transform: translateY(28px); }
+.ready .enter { opacity: 1; transform: none; transition: opacity 700ms var(--ease), transform 900ms var(--ease); }
+.ready .enter.d1 { transition-delay: 120ms; }
+.ready .enter.d2 { transition-delay: 240ms; }
+
+/* ---------- reduced motion: nothing moves ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .enter { opacity: 1; transform: none; }
+  .tile.focus, body.idle .tile.focus { transform: scale(var(--focus-scale)); }
+}
+html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after { animation: none !important; transition: none !important; }
+html.reduce-motion .enter { opacity: 1; transform: none; }
+html.reduce-motion .tile.focus, html.reduce-motion body.idle .tile.focus { transform: scale(var(--focus-scale)); }
+
+</style>
+</head>
+<body>
+<div id="screen">
+  <div class="far" id="farA"></div>
+  <div class="far" id="farB"></div>
+  <div class="scrim"></div>
+
+  <div class="top enter">
+    <div class="btn" id="remind">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      Reminders
+    </div>
+    <div class="btn" id="settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      Settings
+    </div>
+    <div class="clock"><div class="time" id="time"></div><div class="date" id="date"></div></div>
+  </div>
+
+  <div class="hero">
+    <div class="enter d1" id="heroText">
+      <h1 id="heroTitle">&nbsp;</h1>
+      <p id="heroSub">&nbsp;</p>
+    </div>
+  </div>
+
+  <div class="stack" id="stack"></div>
+  <div class="top-shade"></div>
+
+  <div class="sheet" id="sheet"><div class="sheet-panel"><h2 id="sheetTitle"></h2><div id="sheetOpts"></div><div class="note" id="sheetNote"></div></div></div>
+</div>
+
+<!-- Optional, not in the repo: local.js can add your own buttons next to Reminders. -->
+<script src="local.js"></script>
+<script>
+(() => {
+  "use strict";
+
+  const bridge = window.Launcher || null;
+  const $ = (id) => document.getElementById(id);
+  const screenEl = $("screen");
+
+  const ART_PKG = "com.tcl.exhibit";
+  const ART_AFTER_MS = 5 * 60 * 1000;   // open the art app after 5 idle minutes on the home screen
+  const DIM_AFTER_MS = 12 * 1000;       // tvOS-style dimming of unfocused tiles
+  const HOLD_MS = 650;
+  const ROW_TOP = 640, ROW_STEP = 280, TITLE_EXTRA = 40, DEEP_TOP = 520, TILE_STEP = 360;
+  const DEFAULT_PINS = ["com.netflix.ninja", "com.google.android.youtube.tv", "com.disney.disneyplus",
+    "com.hulu.livingroomplus", "com.wbd.stream", "com.amazon.amazonvideo.livingroom"];
+
+  // Used when the page is opened in a desktop browser, to preview the layout.
+  const PREVIEW = {
+    apps: [["com.netflix.ninja", "Netflix"], ["com.google.android.youtube.tv", "YouTube"],
+      ["com.disney.disneyplus", "Disney+"], ["com.hulu.livingroomplus", "Hulu"],
+      ["com.wbd.stream", "Max"], ["com.amazon.amazonvideo.livingroom", "Prime Video"],
+      ["com.peacocktv.peacockandroid", "Peacock"], ["com.spotify.tv.android", "Spotify"],
+      ["com.google.android.youtube.tvmusic", "YouTube Music"], ["com.google.android.videos", "Google TV"],
+      ["com.tcl.ui_mediaCenter", "Media Center"], ["com.android.vending", "Google Play Store"]]
+      .map(([pkg, label]) => ({ pkg, label, banner: "", version: "", updated: 0 })),
+    inputs: [{ id: "hdmi1", label: "HDMI 1", connected: true }, { id: "hdmi2", label: "HDMI 2", connected: false },
+      { id: "hdmi3", label: "HDMI 3", connected: false }]
+  };
+
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  };
+  const call = (fn, fallback) => { try { return fn(); } catch (e) { return fallback; } };
+
+  let rows = [];                 // [{ items, title, hint, top }]
+  let pins = [], hidden = [], hasArt = false;   // pins/hidden as stored, including apps not installed right now
+  let loaded = null;              // last app list from the TV (banners included), reused until apps change
+  let showInputState = false;
+  let lastInputs = "";
+  let pos = { r: 0, c: 0 };      // r = -1 is the top bar (c 0 = Reminders, 1 = Settings)
+  let favStart = 0;
+
+  // ----- build -----
+  function build(reloadApps) {
+    if (reloadApps || !loaded) {
+      loaded = bridge ? call(() => JSON.parse(bridge.apps()), []) : PREVIEW.apps.slice();
+      for (const k in tinyCache) delete tinyCache[k];
+      hasArt = !bridge || loaded.some(a => a.pkg === ART_PKG) || call(() => bridge.has(ART_PKG), false);
+    }
+    lastInputs = bridge ? call(() => bridge.inputs(), "[]") : "";
+    const inputs = (bridge ? call(() => JSON.parse(lastInputs), []) : PREVIEW.inputs)
+      .sort((a, b) => String(a.label).localeCompare(String(b.label), undefined, { numeric: true }));
+    // Some TVs report every port as connected. Only show connection state if it actually varies.
+    showInputState = inputs.some(x => !x.connected) && inputs.some(x => x.connected);
+
+    const apps = loaded.filter(a => a && a.pkg && a.pkg !== ART_PKG)
+      .map(a => ({ ...a, label: String(a.label || a.pkg) }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+    const byPkg = Object.fromEntries(apps.map(a => [a.pkg, a]));
+    pins = store.get("pins", DEFAULT_PINS);
+    hidden = store.get("hidden", []);
+
+    const fav = pins.filter(p => byPkg[p] && !hidden.includes(p)).map(p => ({ kind: "app", ...byPkg[p] }));
+    if (hasArt) fav.unshift({ kind: "art", pkg: ART_PKG, label: "Art" });
+
+    rows = [];
+    const section = (items, title, hint) => {
+      for (let i = 0; i < items.length; i += 5) rows.push({ items: items.slice(i, i + 5), title: i ? "" : title, hint: i ? "" : hint });
+    };
+    if (fav.length) rows.push({ items: fav, title: "", hint: "" });
+    section(inputs.map(x => ({ kind: "input", ...x })), "Inputs", "");
+    section(apps.filter(a => !hidden.includes(a.pkg)).map(a => ({ kind: "app", ...a })), "All apps", "Hold select for options");
+    section(apps.filter(a => hidden.includes(a.pkg)).map(a => ({ kind: "app", hiddenApp: true, ...a })), "Hidden", "Hold select to unhide");
+    if (!rows.length) rows.push({ items: [{ kind: "settings", label: "Settings" }], title: "", hint: "" });
+
+    // Titled rows get extra room above them (tvOS layout guidance).
+    rows.forEach((row, r) => { row.top = r === 0 ? ROW_TOP : rows[r - 1].top + ROW_STEP + (row.title ? TITLE_EXTRA : 0); });
+
+    const stack = $("stack");
+    stack.textContent = "";
+    rows.forEach((row, r) => {
+      const rowEl = el("div", "row enter d2");
+      rowEl.style.top = row.top + "px";
+      if (row.title) {
+        const t = el("div", "row-title");
+        t.textContent = row.title;
+        if (row.hint) { const sm = el("small"); sm.textContent = row.hint; t.appendChild(sm); }
+        rowEl.appendChild(t);
+      }
+      const track = el("div", "track");
+      if (r === 0) track.id = "favTrack";
+      row.items.forEach((it, c) => track.appendChild(tile(it, r, c, r < 3)));
+      rowEl.appendChild(track);
+      stack.appendChild(rowEl);
+    });
+
+    clampPos();
+    focus(null);
+  }
+
+  function el(tag, cls) { const e = document.createElement(tag); if (cls) e.className = cls; return e; }
+
+  function tile(it, r, c, eager) {
+    const t = el("div", "tile");
+    t.dataset.r = r; t.dataset.c = c;
+    const face = el("div", "face");
+    if (it.kind === "art") {
+      t.classList.add("art");
+      face.appendChild(el("div", "mat"));
+      const l = el("div", "art-label");
+      l.textContent = "Art";
+      const s = el("span"); s.textContent = "T-Exhibition"; l.appendChild(s);
+      face.appendChild(l);
+    } else if (it.kind === "input") {
+      t.classList.add("input");
+      const n = el("div", "name"); n.textContent = it.label; face.appendChild(n);
+      if (showInputState) {
+        if (!it.connected) t.classList.add("off");
+        const st = el("div", "state"); st.textContent = it.connected ? "Connected" : "Nothing plugged in"; face.appendChild(st);
+      } else t.classList.add("bare");
+    } else {
+      if (it.banner) {
+        const img = el("img");
+        img.decoding = "async";
+        img.loading = eager ? "eager" : "lazy";
+        img.alt = "";
+        img.src = it.banner;
+        face.appendChild(img);
+        t.classList.add("has-banner");
+      }
+      const n = el("div", "name"); n.textContent = it.label; face.appendChild(n);
+      if (it.hiddenApp) t.classList.add("hidden-app");
+      else if (r > 0 && it.kind === "app" && pins.includes(it.pkg)) t.classList.add("pinned");
+    }
+    t.appendChild(face);
+    t.appendChild(el("div", "shine"));
+    if (r > 0) { const u = el("div", "under"); u.textContent = it.label; t.appendChild(u); }
+    return t;
+  }
+
+  // ----- focus -----
+  let lastFocus = null;
+  // Your own buttons from local.js: [{ label, sub, icon (SVG markup), url, pkg }]
+  const EXTRA = (Array.isArray(window.EXTRA_BUTTONS) ? window.EXTRA_BUTTONS : []).filter(b => b && b.label && b.url);
+  EXTRA.forEach((b, i) => {
+    const btn = el("div", "btn");
+    btn.id = "extra" + i;
+    btn.innerHTML = b.icon || "";
+    btn.appendChild(document.createTextNode(b.label));
+    $("remind").before(btn);
+  });
+  const TOP = [
+    ...EXTRA.map((b, i) => ({ kind: "link", label: b.label, sub: b.sub || "", url: b.url, target: b.pkg || "", id: "extra" + i })),
+    { kind: "remind", label: "Reminders", id: "remind" },
+    { kind: "settings", label: "Settings", id: "settings" }
+  ];
+  const current = () => pos.r === -1 ? TOP[pos.c] : rows[pos.r].items[pos.c];
+  const nodeFor = (p) => p.r === -1 ? $(TOP[p.c].id) : document.querySelector(`.tile[data-r="${p.r}"][data-c="${p.c}"]`);
+
+  function clampPos() {
+    if (pos.r >= rows.length) pos.r = rows.length - 1;
+    const n = pos.r === -1 ? TOP.length : rows[pos.r].items.length;
+    pos.c = Math.max(0, Math.min(pos.c, n - 1));
+  }
+
+  function focus(dir) {
+    const node = nodeFor(pos);
+    if (lastFocus && lastFocus !== node) lastFocus.classList.remove("focus", "sway-l", "sway-r", "sway-u", "sway-d");
+    if (node) {
+      node.classList.add("focus");
+      if (dir && node.classList.contains("tile") && !reduceMotion()) {
+        node.classList.remove("sway-l", "sway-r", "sway-u", "sway-d");
+        void node.offsetWidth;
+        node.classList.add("sway-" + dir);
+      }
+    }
+    lastFocus = node;
+
+    // Top row scrolls sideways only when focus would leave the five visible tiles.
+    // Partly hidden tiles peek in by the same amount at both edges.
+    const n0 = rows[0].items.length;
+    if (pos.r === 0) {
+      if (pos.c < favStart) favStart = pos.c;
+      else if (pos.c > favStart + 4) favStart = pos.c - 4;
+    }
+    favStart = Math.max(0, Math.min(favStart, n0 - 5));
+    const track = $("favTrack");
+    if (track) track.style.transform = `translateX(${-favStart * TILE_STEP}px)`;
+
+    // Deeper rows scroll up under the header and the headline steps back.
+    const deep = pos.r >= 1;
+    document.body.classList.toggle("deep", deep);
+    $("stack").style.transform = `translateY(${deep ? DEEP_TOP - rows[pos.r].top : 0}px)`;
+
+    clearTimeout(heroWait);
+    heroWait = setTimeout(() => setHero(current()), dir ? 90 : 0);
+  }
+  let heroWait = null;
+
+  // ----- hero -----
+  let heroKey = null, farFront = "farA";
+  function setHero(it) {
+    if (!it) return;
+    const key = it.kind + ":" + (it.pkg || it.id || "") + ":" + (it.hiddenApp ? "h" : "") + (it.connected ? "c" : "") +
+      (it.kind === "remind" ? remindSummary() : "");
+    if (key === heroKey) return;
+    heroKey = key;
+
+    let sub;
+    if (it.kind === "art") sub = "Turn the screen into a framed picture with TCL's art library";
+    else if (it.kind === "settings") sub = "Picture, sound, network, and inputs";
+    else if (it.kind === "remind") sub = remindSummary();
+    else if (it.kind === "link") sub = it.sub;
+    else if (it.kind === "input") sub = !showInputState ? "Switch to this input" : it.connected ? "Something is plugged in here" : "Nothing plugged in right now";
+    else if (it.hiddenApp) sub = "Hidden from All apps. Hold select to unhide";
+    else sub = appLine(it);
+
+    $("heroTitle").textContent = it.label;
+    $("heroSub").textContent = sub;
+
+    // Far layer: two copies crossfade (opacity only).
+    const back = farFront === "farA" ? "farB" : "farA";
+    const b = $(back), f = $(farFront);
+    b.className = "far";
+    b.style.backgroundImage = "";
+    if (it.kind === "art") b.classList.add("art");
+    else if (it.banner) b.style.backgroundImage = `url(${tinyCopy(it.banner, it.pkg, back)})`;
+    requestAnimationFrame(() => { b.classList.add("on"); f.classList.remove("on"); });
+    farFront = back;
+  }
+
+  function appLine(it) {
+    const parts = [];
+    if (it.updated) parts.push("Updated " + relDay(it.updated));
+    if (it.version) parts.push("Version " + String(it.version).split(" ")[0]);
+    return parts.length ? parts.join("  ·  ") : "Press select to open";
+  }
+
+  function relDay(ms) {
+    const days = Math.floor((Date.now() - ms) / 864e5);
+    if (days <= 0) return "today";
+    if (days === 1) return "yesterday";
+    if (days < 30) return days + " days ago";
+    return new Date(ms).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  }
+
+  // Downsample a banner to 24x14 and let the browser stretch it: a soft blur with no filter cost.
+  const tinyCache = {};
+  function tinyCopy(src, key, layerId) {
+    if (tinyCache[key]) return tinyCache[key];
+    tinyCache[key] = src;
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas"); c.width = 24; c.height = 14;
+      const g = c.getContext("2d");
+      g.drawImage(img, 0, 0, 24, 14);
+      // Pull the colors halfway to gray so a bright logo reads as a tint, not a colored blob.
+      const px = g.getImageData(0, 0, 24, 14), d = px.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const y = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+        d[i] = (d[i] + y) / 2; d[i + 1] = (d[i + 1] + y) / 2; d[i + 2] = (d[i + 2] + y) / 2;
+      }
+      g.putImageData(px, 0, 0);
+      tinyCache[key] = c.toDataURL();
+      if (heroKey && heroKey.startsWith("app:" + key + ":") && farFront === layerId) {
+        $(layerId).style.backgroundImage = `url(${tinyCache[key]})`;
+      }
+    };
+    img.src = src;
+    return src;
+  }
+
+  // ----- navigation -----
+  function move(dr, dc) {
+    const before = { r: pos.r, c: pos.c };
+    if (pos.r === -1) {
+      if (dr === 1) { pos.r = 0; pos.c = Math.min(favStart, rows[0].items.length - 1); }
+      else if (dc) pos.c = Math.max(0, Math.min(pos.c + dc, TOP.length - 1));
+    } else if (dr === -1) {
+      if (pos.r === 0) { pos.r = -1; pos.c = TOP.length - 1; }
+      else {
+        const col = pos.c;
+        pos.r -= 1;
+        pos.c = pos.r === 0 ? favStart + col : col;
+        clampPos();
+      }
+    } else if (dr === 1) {
+      if (pos.r + 1 < rows.length) {
+        const col = pos.r === 0 ? pos.c - favStart : pos.c;
+        pos.r += 1; pos.c = col;
+        clampPos();
+      }
+    } else if (dc) {
+      pos.c = Math.max(0, Math.min(pos.c + dc, rows[pos.r].items.length - 1));
+    }
+    if (before.r !== pos.r || before.c !== pos.c) focus(dr === 1 ? "d" : dr === -1 ? "u" : dc === 1 ? "r" : "l");
+  }
+
+  function activate() {
+    const it = current();
+    const node = nodeFor(pos);
+    if (node && node.classList.contains("tile")) {
+      node.classList.add("press");
+      setTimeout(() => node.classList.remove("press"), 160);
+    }
+    if (it.kind === "remind") { openReminders(); return; }
+    if (!bridge) return;
+    if (it.kind === "link") call(() => bridge.openUrl(it.url, it.target));
+    else if (it.kind === "settings") bridge.openSettings();
+    else if (it.kind === "input") bridge.openInput(it.id);
+    else bridge.launch(it.pkg);
+  }
+
+  // ----- action sheet (hold select on an app) -----
+  let sheet = null;   // { opts: [{label, run}], i }
+  function openSheet() {
+    const it = current();
+    if (!it || it.kind !== "app") return;
+    const pinned = pins.includes(it.pkg), isHidden = hidden.includes(it.pkg);
+    const opts = [];
+    if (!isHidden) opts.push({ label: pinned ? "Remove from top row" : "Add to top row", run: () => toggle("pins", pins, it.pkg) });
+    opts.push({ label: isHidden ? "Unhide" : "Hide", run: () => toggle("hidden", hidden, it.pkg) });
+    opts.push({ label: "Cancel", run: () => {} });
+
+    showSheet(it.label, opts, "", null);
+  }
+
+  // opts: [{ label, run }] or steppers [{ label, values: [{label, v}], i }]
+  // note: text, or a function so it can follow the current choices
+  function showSheet(title, opts, note, onClose) {
+    $("sheetTitle").textContent = title;
+    sheet = { opts, i: 0, onClose, note };
+    paintSheet();
+    $("sheet").classList.add("open");
+  }
+  function paintSheet() {
+    $("sheetNote").textContent = typeof sheet.note === "function" ? sheet.note() : sheet.note;
+    const box = $("sheetOpts");
+    box.textContent = "";
+    sheet.opts.forEach((o, i) => {
+      const b = el("div", "opt");
+      if (o.values) {
+        b.classList.add("step");
+        const l = el("span"); l.textContent = o.label; b.appendChild(l);
+        const v = el("span", "val");
+        const a = el("i"); a.textContent = o.i > 0 ? "‹" : " ";
+        const t = el("span"); t.textContent = o.values[o.i].label;
+        const z = el("i"); z.textContent = o.i < o.values.length - 1 ? "›" : " ";
+        v.append(a, t, z); b.appendChild(v);
+      } else b.textContent = o.label;
+      b.classList.toggle("focus", i === sheet.i);
+      box.appendChild(b);
+    });
+  }
+  function closeSheet() {
+    const done = sheet && sheet.onClose;
+    sheet = null;
+    $("sheet").classList.remove("open");
+    if (done) done();
+  }
+  function toggle(key, list, pkg) {
+    const i = list.indexOf(pkg);
+    if (i >= 0) list.splice(i, 1); else list.push(pkg);
+    store.set(key, list);
+    build(); // focus stays in the same spot: the app moves, your place doesn't
+  }
+
+
+  // ----- reminders (bedtime, break) -----
+  const BED_TIMES = [-1];
+  for (let m = 20 * 60; m <= 26 * 60; m += 30) BED_TIMES.push(m % 1440);   // 8:00 PM to 2:00 AM
+  const BREAKS = [0, 60, 120, 180, 240];
+  const MODES = [{ v: 0, label: "Show a card" }, { v: 1, label: "Ask questions" }, { v: 2, label: "Turn the TV off" }];
+  let remind = { bed: -1, brk: 0, mode: 0, canShow: false, canSleep: false };
+  const loadReminders = () => { remind = bridge ? call(() => JSON.parse(bridge.reminders()), remind) : remind; };
+
+  function clockLabel(min) {
+    const d = new Date(2000, 0, 1, Math.floor(min / 60), min % 60);
+    return use24h
+      ? d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+      : d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", hourCycle: "h12" });
+  }
+  const bedLabel = (m) => m < 0 ? "Off" : clockLabel(m);
+  const breakLabel = (m) => m <= 0 ? "Off" : m === 60 ? "After 1 hour" : `After ${m / 60} hours`;
+
+  function remindSummary() {
+    const parts = [];
+    if (remind.bed >= 0) parts.push("Bedtime " + clockLabel(remind.bed));
+    if (remind.brk > 0) parts.push("break " + breakLabel(remind.brk).toLowerCase());
+    return parts.length ? parts.join("  ·  ") : "Bedtime and break reminders are off";
+  }
+
+  function openReminders() {
+    loadReminders();
+    const bed = { label: "Bedtime", values: BED_TIMES.map(v => ({ v, label: bedLabel(v) })), i: Math.max(0, BED_TIMES.indexOf(remind.bed)) };
+    const brk = { label: "Break reminder", values: BREAKS.map(v => ({ v, label: breakLabel(v) })), i: Math.max(0, BREAKS.indexOf(remind.brk)) };
+    const how = { label: "When it's time", values: MODES, i: Math.max(0, MODES.findIndex(m => m.v === (remind.mode || 0))) };
+    const note = () => {
+      if (bridge && !remind.canShow) return "Reminders can't show over other apps yet. Run ./build.sh install again.";
+      if (bridge && !remind.canSleep && how.values[how.i].v === 2) return "Turning the TV off needs the Home button helper; without it you get questions instead.";
+      return "";
+    };
+    const tryIt = { label: "Try it now", run: () => { if (bridge) call(() => bridge.testReminder()); } };
+    showSheet("Reminders", [bed, brk, how, tryIt, { label: "Done" }], note, () => {
+      remind.bed = bed.values[bed.i].v;
+      remind.brk = brk.values[brk.i].v;
+      remind.mode = how.values[how.i].v;
+      if (bridge) call(() => bridge.setReminders(remind.bed, remind.brk, remind.mode));
+      heroKey = null;
+      setHero(current());
+    });
+  }
+
+  // ----- keys -----
+  let holdTimer = null, held = false, enterDown = false;
+  function resetHold() { clearTimeout(holdTimer); holdTimer = null; held = false; enterDown = false; }
+  addEventListener("blur", resetHold);
+  document.addEventListener("visibilitychange", () => {
+    resetHold();
+    if (document.hidden) { clearTimeout(artTimer); clearTimeout(dimTimer); }
+  });
+  document.addEventListener("keydown", (e) => {
+    wake();
+    const k = e.key;
+    if (sheet) {
+      const o = sheet.opts[sheet.i];
+      if (k === "ArrowUp") { sheet.i = Math.max(0, sheet.i - 1); paintSheet(); }
+      else if (k === "ArrowDown") { sheet.i = Math.min(sheet.opts.length - 1, sheet.i + 1); paintSheet(); }
+      else if ((k === "ArrowLeft" || k === "ArrowRight") && o.values) {
+        o.i = Math.max(0, Math.min(o.values.length - 1, o.i + (k === "ArrowRight" ? 1 : -1)));
+        paintSheet();
+      }
+      else if (k === "Enter" || k === " ") { if (!e.repeat && !enterDown) enterDown = "sheet"; }
+      else if (k === "Escape" || k === "Backspace") closeSheet();
+      else return;
+      e.preventDefault();
+      return;
+    }
+    switch (k) {
+      case "ArrowUp": move(-1, 0); break;
+      case "ArrowDown": move(1, 0); break;
+      case "ArrowLeft": move(0, -1); break;
+      case "ArrowRight": move(0, 1); break;
+      case "Enter": case " ":
+        if (!e.repeat && !enterDown) {
+          enterDown = "home"; held = false;
+          if (current().kind === "app") holdTimer = setTimeout(() => { held = true; openSheet(); }, HOLD_MS);
+        }
+        break;
+      case "Escape": window.onRemoteBack(); break;
+      default: return;
+    }
+    e.preventDefault();
+  });
+  document.addEventListener("keyup", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const was = enterDown;
+    enterDown = false;
+    clearTimeout(holdTimer); holdTimer = null;
+    if (was === "sheet" && sheet) {
+      const o = sheet.opts[sheet.i];
+      if (o.values) return;          // select does nothing on a stepper row; left/right changes it
+      closeSheet(); if (o.run) o.run();
+    }
+    else if (was === "home" && !held) activate();
+  });
+
+  // Back on the remote (sent by the app): close the sheet, or return to the first tile.
+  window.onRemoteBack = () => {
+    wake();
+    if (sheet) { closeSheet(); return; }
+    if (pos.r === 0 && pos.c === 0) return;
+    pos = { r: 0, c: 0 };
+    focus(null);
+  };
+  // Sent by the app when it comes back to the front. reloadApps is true only after apps changed.
+  window.refresh = (reloadApps) => {
+    resetHold();
+    applyReduceMotion();
+    read24h(); tick();
+    loadReminders();
+    // Rebuild only when apps or inputs changed; a plain return to the home screen keeps everything as is.
+    const inputsNow = bridge ? call(() => bridge.inputs(), "[]") : "";
+    if (reloadApps || inputsNow !== lastInputs) {
+      if (sheet) closeSheet();
+      build(!!reloadApps);
+    } else if (!sheet) {
+      heroKey = null;
+      setHero(current());
+    }
+    wake();
+  };
+
+  // ----- idle -----
+  let dimTimer = null, artTimer = null, lastWake = 0;
+  function wake() {
+    lastWake = Date.now();
+    document.body.classList.remove("idle");
+    clearTimeout(dimTimer);
+    clearTimeout(artTimer);
+    dimTimer = setTimeout(() => document.body.classList.add("idle"), DIM_AFTER_MS);
+    if (bridge && hasArt) {
+      artTimer = setTimeout(() => {
+        // Timers freeze while another app is open; a timer that fires late after that means we just came back.
+        if (Date.now() - lastWake > ART_AFTER_MS + 10000) return wake();
+        if (!sheet && !document.hidden) bridge.launch(ART_PKG);
+      }, ART_AFTER_MS);
+    }
+  }
+
+  // ----- clock -----
+  function tick() {
+    const d = new Date();
+    $("time").textContent = use24h
+      ? d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+      : d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", hourCycle: "h12" }).replace(/\s?[AP]\.?M\.?$/i, "");
+    $("date").textContent = d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  }
+
+  function reduceMotion() {
+    return document.documentElement.classList.contains("reduce-motion") ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  // The layout is drawn at 1920x1080 and scaled to whatever size the web view reports.
+  // TVs disagree on this (often 960x540 at 2x density), so measure instead of trusting the viewport.
+  function fit() {
+    const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    if (bridge) screenEl.style.zoom = s;   // cheaper than transforming the whole screen as one big layer
+    else screenEl.style.transform = `translate(${(innerWidth - 1920 * s) / 2}px, ${(innerHeight - 1080 * s) / 2}px) scale(${s})`;
+  }
+
+  function applyReduceMotion() {
+    document.documentElement.classList.toggle("reduce-motion", !!(bridge && call(() => bridge.reduceMotion(), false)));
+  }
+  let use24h = false;
+  const read24h = () => { use24h = !!(bridge && bridge.is24h && call(() => bridge.is24h(), false)); };
+
+  // Always end up visible, even if something below throws.
+  try {
+    applyReduceMotion();
+    read24h();
+    fit(); addEventListener("resize", fit);
+    tick(); setInterval(tick, 10000);
+    loadReminders();
+    build(true); wake();
+  } catch (e) {
+    console.error(e);
+  }
+  const ready = () => document.body.classList.add("ready");
+  document.fonts.ready.then(() => requestAnimationFrame(ready), ready);
+  setTimeout(ready, 1500);
+})();
+</script>
+</body>
+</html>
